@@ -33,6 +33,15 @@ if (isset($_POST['add_bus'])) {
     } elseif ($capacity < 30 || $capacity > 45) {
         $errors[] = 'Capacity must be between 30 and 45 passengers';
     } else {
+        // ✅ NEW: Check if bus name already exists
+        $stmt = $conn->prepare("SELECT id FROM buses WHERE bus_name = :bus_name AND deleted = 0");
+        $stmt->bindParam(':bus_name', $bus_name);
+        $stmt->execute();
+        
+        if ($stmt->fetch()) {
+            $errors[] = 'A bus with this name already exists';
+        }
+        
         // Check if plate number already exists
         $stmt = $conn->prepare("SELECT id FROM buses WHERE plate_no = :plate_no AND deleted = 0");
         $stmt->bindParam(':plate_no', $plate_no);
@@ -40,7 +49,10 @@ if (isset($_POST['add_bus'])) {
         
         if ($stmt->fetch()) {
             $errors[] = 'A bus with this plate number already exists';
-        } else {
+        }
+        
+        // If no errors, insert
+        if (empty($errors)) {
             $stmt = $conn->prepare("INSERT INTO buses (bus_name, plate_no, capacity, status, deleted) VALUES (:bus_name, :plate_no, :capacity, :status, 0)");
             $stmt->bindParam(':bus_name', $bus_name);
             $stmt->bindParam(':plate_no', $plate_no);
@@ -70,6 +82,16 @@ if (isset($_POST['edit_bus'])) {
     } elseif ($capacity < 30 || $capacity > 45) {
         $errors[] = 'Capacity must be between 30 and 45 passengers';
     } else {
+        // ✅ NEW: Check if bus name exists for other buses
+        $stmt = $conn->prepare("SELECT id FROM buses WHERE bus_name = :bus_name AND id != :bus_id AND deleted = 0");
+        $stmt->bindParam(':bus_name', $bus_name);
+        $stmt->bindParam(':bus_id', $bus_id);
+        $stmt->execute();
+        
+        if ($stmt->fetch()) {
+            $errors[] = 'Another bus with this name already exists';
+        }
+        
         // Check if plate number exists for other buses
         $stmt = $conn->prepare("SELECT id FROM buses WHERE plate_no = :plate_no AND id != :bus_id AND deleted = 0");
         $stmt->bindParam(':plate_no', $plate_no);
@@ -78,7 +100,10 @@ if (isset($_POST['edit_bus'])) {
         
         if ($stmt->fetch()) {
             $errors[] = 'Another bus with this plate number already exists';
-        } else {
+        }
+        
+        // If no errors, update
+        if (empty($errors)) {
             $stmt = $conn->prepare("UPDATE buses SET bus_name = :bus_name, plate_no = :plate_no, capacity = :capacity, status = :status WHERE id = :id");
             $stmt->bindParam(':bus_name', $bus_name);
             $stmt->bindParam(':plate_no', $plate_no);
@@ -329,6 +354,7 @@ if (isset($_GET['edit'])) {
                         <input type="text" id="bus_name" name="bus_name" class="form-control" 
                                value="<?php echo ($edit_bus && is_array($edit_bus)) ? htmlspecialchars($edit_bus['bus_name']) : ''; ?>" 
                                placeholder="e.g., WMSU Bus 1" required>
+                        <small style="color: #666;">Must be unique - no duplicate names allowed</small>
                     </div>
                     
                     <div class="form-group">
